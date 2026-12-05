@@ -171,8 +171,7 @@ object FileAnalysisEngine {
         }
         val text = String(bytes, StandardCharsets.UTF_8)
         val lines = text.split("\n")
-
-        val jsonKvRegex = Regex("\"([^\"]+)\"\\s*:\\s*([^,}\]\\r\\n]+)")
+        val jsonKvRegex = Regex("""["']?([A-Za-z0-9_.-]+)["']?\s*[:=]\s*([^,}\]\r\n]+)""")
 
         lines.forEachIndexed { idx, rawLine ->
             val lineNum = idx + 1
@@ -182,7 +181,7 @@ object FileAnalysisEngine {
                 val matchedEntry = jsonKvRegex.findAll(rawLine).firstOrNull { match ->
                     match.groupValues[1].lowercase(Locale.ROOT).contains(hit)
                 }
-                val candidateValue = matchedEntry?.groupValues?.get(2)?.trim()?.removeSurrounding("\"")
+                val candidateValue = matchedEntry?.groupValues?.get(2)?.trim()?.removeSurrounding("\"")?.removeSurrounding("'")
                     ?: rawLine.trim().take(120)
                 val kind = when {
                     candidateValue.toLongOrNull() != null -> DataTypeKind.NUMBER_INT

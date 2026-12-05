@@ -7,7 +7,4 @@ Android 10+ (API 29+) local file & archive analysis and authorized local file mo
    - `./gradlew test`
    - `./gradlew assembleDebug`
    - `./gradlew assembleRelease`
-
-## Safety & Scope Notice
-- Designed strictly for local files and offline projects you own or are authorized to modify.
-- Online game balances/currencies are enforced on remote servers and cannot be changed via local file edits.
+2. Or push to **GitHub** to trigger `.github/workflows/build.yml` and download `app-debug.apk` from Actions artifacts.

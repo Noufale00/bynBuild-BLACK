@@ -172,7 +172,7 @@ object FileAnalysisEngine {
         val text = String(bytes, StandardCharsets.UTF_8)
         val lines = text.split("\n")
 
-        val jsonKvRegex = Regex("\"([^\"]+)\"\s*:\s*([^,}\]\r\n]+)")
+        val jsonKvRegex = Regex("\"([^\"]+)\"\\s*:\\s*([^,}\]\\r\\n]+)")
 
         lines.forEachIndexed { idx, rawLine ->
             val lineNum = idx + 1

@@ -4,7 +4,6 @@ Android 10+ (API 29+) local file & archive analysis and authorized local file mo
 
 ## Build Instructions
 1. Open the project in **Android Studio** (JDK 17, compileSdk 34) or run via CLI:
-   - `./gradlew test`
-   - `./gradlew assembleDebug`
+   - `./gradlew clean testDebugUnitTest assembleDebug`
    - `./gradlew assembleRelease`
 2. Or push to **GitHub** to trigger `.github/workflows/build.yml` and download `app-debug.apk` from Actions artifacts.

@@ -18,6 +18,9 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.zip.ZipInputStream
+import org.json.JSONArray
+import org.json.JSONObject
+import org.json.JSONTokener
 
 object FileAnalysisEngine {
 
@@ -157,6 +160,123 @@ object FileAnalysisEngine {
         )
     }
 
+    private fun classifyValueKind(rawVal: String, extension: String, isString: Boolean): DataTypeKind {
+        if (!isString) {
+            if (rawVal.toLongOrNull() != null) return DataTypeKind.NUMBER_INT
+            if (rawVal.toDoubleOrNull() != null) return DataTypeKind.NUMBER_FLOAT
+        }
+        return when (extension.lowercase(Locale.ROOT)) {
+            "json" -> DataTypeKind.JSON_FIELD
+            "xml" -> DataTypeKind.XML_ATTR_OR_TAG
+            else -> if (isString) DataTypeKind.STRING_LITERAL else {
+                if (rawVal.toLongOrNull() != null) DataTypeKind.NUMBER_INT
+                else if (rawVal.toDoubleOrNull() != null) DataTypeKind.NUMBER_FLOAT
+                else DataTypeKind.STRING_LITERAL
+            }
+        }
+    }
+
+    fun scanJsonValues(
+        jsonText: String,
+        fileName: String = "data.json",
+        uriString: String = "",
+        customQuery: String = ""
+    ): List<DiscoveredValue> {
+        val trimmed = jsonText.trim()
+        if (trimmed.isEmpty()) return emptyList()
+
+        val terms = buildSet {
+            addAll(TARGET_KEYWORDS)
+            if (customQuery.isNotBlank()) add(customQuery.trim().lowercase(Locale.ROOT))
+        }
+
+        val results = mutableListOf<DiscoveredValue>()
+
+        fun walkJson(node: Any?, path: String, currentKeyword: String?) {
+            when (node) {
+                is JSONObject -> {
+                    val keys = node.keys()
+                    while (keys.hasNext()) {
+                        val key = keys.next()
+                        val nextPath = if (path.isEmpty()) key else "$path.$key"
+                        val lowerKey = key.lowercase(Locale.ROOT)
+                        val keyHit = terms.firstOrNull { lowerKey.contains(it) } ?: currentKeyword
+                        val child = node.opt(key)
+                        walkJson(child, nextPath, keyHit)
+                    }
+                }
+                is JSONArray -> {
+                    for (i in 0 until node.length()) {
+                        val nextPath = "$path[$i]"
+                        walkJson(node.opt(i), nextPath, currentKeyword)
+                    }
+                }
+                else -> {
+                    val kw = currentKeyword ?: return
+                    if (node == null || node == JSONObject.NULL) return
+                    val isString = node is String
+                    val rawStr = when (node) {
+                        is Double -> if (node.isNaN() || node.isInfinite()) return else node.toString()
+                        else -> node.toString()
+                    }
+                    if (rawStr.isEmpty()) return
+                    val kind = classifyValueKind(rawStr, "json", isString)
+                    results.add(
+                        DiscoveredValue(
+                            id = UUID.randomUUID().toString(),
+                            fileName = fileName,
+                            uriString = uriString,
+                            extension = "json",
+                            keyOrKeyword = kw,
+                            rawValue = rawStr,
+                            dataType = kind,
+                            locationHint = path
+                        )
+                    )
+                }
+            }
+        }
+
+        try {
+            val parsed = JSONTokener(trimmed).nextValue()
+            walkJson(parsed, "", null)
+        } catch (_: Exception) {
+            val lines = trimmed.split("\n")
+            val kvRegex = Regex("""["']?([A-Za-z0-9_.-]+)["']?\s*[:=]\s*([^,}\]\r\n]+)""")
+            lines.forEachIndexed { idx, rawLine ->
+                val lineNum = idx + 1
+                val lower = rawLine.lowercase(Locale.ROOT)
+                val hit = terms.firstOrNull { lower.contains(it) }
+                if (hit != null) {
+                    val matchedEntry = kvRegex.findAll(rawLine).firstOrNull { match ->
+                        match.groupValues[1].lowercase(Locale.ROOT).contains(hit)
+                    }
+                    val rawToken = matchedEntry?.groupValues?.get(2)?.trim()
+                    val isQuoted = rawToken != null &&
+                        ((rawToken.startsWith("\"") && rawToken.endsWith("\"")) ||
+                            (rawToken.startsWith("'") && rawToken.endsWith("'")))
+                    val candidateValue = rawToken?.removeSurrounding("\"")?.removeSurrounding("'")
+                        ?: rawLine.trim().take(120)
+                    val kind = classifyValueKind(candidateValue, "json", isQuoted)
+                    results.add(
+                        DiscoveredValue(
+                            id = UUID.randomUUID().toString(),
+                            fileName = fileName,
+                            uriString = uriString,
+                            extension = "json",
+                            keyOrKeyword = hit,
+                            rawValue = candidateValue,
+                            dataType = kind,
+                            locationHint = "Line $lineNum"
+                        )
+                    )
+                }
+            }
+        }
+
+        return results.distinctBy { "${it.locationHint}:${it.keyOrKeyword}:${it.rawValue}" }
+    }
+
     fun scanValuesInBytes(
         fileName: String,
         uriString: String,
@@ -164,32 +284,35 @@ object FileAnalysisEngine {
         bytes: ByteArray,
         customQuery: String = ""
     ): List<DiscoveredValue> {
+        val text = String(bytes, StandardCharsets.UTF_8)
+        if (extension.equals("json", ignoreCase = true)) {
+            val jsonHits = scanJsonValues(text, fileName, uriString, customQuery)
+            if (jsonHits.isNotEmpty()) return jsonHits
+        }
+
         val results = mutableListOf<DiscoveredValue>()
         val terms = buildSet {
             addAll(TARGET_KEYWORDS)
             if (customQuery.isNotBlank()) add(customQuery.trim().lowercase(Locale.ROOT))
         }
-        val text = String(bytes, StandardCharsets.UTF_8)
         val lines = text.split("\n")
-        val jsonKvRegex = Regex("""["']?([A-Za-z0-9_.-]+)["']?\s*[:=]\s*([^,}\]\r\n]+)""")
+        val kvRegex = Regex("""["']?([A-Za-z0-9_.-]+)["']?\s*[:=]\s*([^,}\]\r\n]+)""")
 
         lines.forEachIndexed { idx, rawLine ->
             val lineNum = idx + 1
             val lower = rawLine.lowercase(Locale.ROOT)
             val hit = terms.firstOrNull { lower.contains(it) }
             if (hit != null) {
-                val matchedEntry = jsonKvRegex.findAll(rawLine).firstOrNull { match ->
+                val matchedEntry = kvRegex.findAll(rawLine).firstOrNull { match ->
                     match.groupValues[1].lowercase(Locale.ROOT).contains(hit)
                 }
-                val candidateValue = matchedEntry?.groupValues?.get(2)?.trim()?.removeSurrounding("\"")?.removeSurrounding("'")
+                val rawToken = matchedEntry?.groupValues?.get(2)?.trim()
+                val isQuoted = rawToken != null &&
+                    ((rawToken.startsWith("\"") && rawToken.endsWith("\"")) ||
+                        (rawToken.startsWith("'") && rawToken.endsWith("'")))
+                val candidateValue = rawToken?.removeSurrounding("\"")?.removeSurrounding("'")
                     ?: rawLine.trim().take(120)
-                val kind = when {
-                    candidateValue.toLongOrNull() != null -> DataTypeKind.NUMBER_INT
-                    candidateValue.toDoubleOrNull() != null -> DataTypeKind.NUMBER_FLOAT
-                    extension == "json" -> DataTypeKind.JSON_FIELD
-                    extension == "xml" -> DataTypeKind.XML_ATTR_OR_TAG
-                    else -> DataTypeKind.STRING_LITERAL
-                }
+                val kind = classifyValueKind(candidateValue, extension, isQuoted)
                 results.add(
                     DiscoveredValue(
                         id = UUID.randomUUID().toString(),

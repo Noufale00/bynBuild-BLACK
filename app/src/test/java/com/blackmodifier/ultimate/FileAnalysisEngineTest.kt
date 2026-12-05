@@ -1,6 +1,7 @@
 package com.blackmodifier.ultimate
 
 import com.blackmodifier.ultimate.engine.FileAnalysisEngine
+import com.blackmodifier.ultimate.model.DataTypeKind
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
@@ -19,8 +20,9 @@ class FileAnalysisEngineTest {
             extension = "json",
             bytes = sample.toByteArray()
         )
-        assertTrue(found.any { it.keyOrKeyword == "coins" })
-        assertTrue(found.any { it.keyOrKeyword == "speed" })
+        assertTrue(found.any { it.keyOrKeyword == "coins" && it.rawValue == "2500" && it.dataType == DataTypeKind.NUMBER_INT })
+        assertTrue(found.any { it.keyOrKeyword == "speed" && it.rawValue == "3.5" && it.dataType == DataTypeKind.NUMBER_FLOAT })
+        assertTrue(found.any { it.keyOrKeyword == "level" && it.rawValue == "10" && it.dataType == DataTypeKind.NUMBER_INT })
     }
 
     @Test

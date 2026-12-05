@@ -172,15 +172,21 @@ object FileAnalysisEngine {
         val text = String(bytes, StandardCharsets.UTF_8)
         val lines = text.split("\n")
 
+        val jsonKvRegex = Regex("\"([^\"]+)\"\s*:\s*([^,}\]\r\n]+)")
+
         lines.forEachIndexed { idx, rawLine ->
             val lineNum = idx + 1
             val lower = rawLine.lowercase(Locale.ROOT)
             val hit = terms.firstOrNull { lower.contains(it) }
             if (hit != null) {
-                val clean = rawLine.trim().take(120)
+                val matchedEntry = jsonKvRegex.findAll(rawLine).firstOrNull { match ->
+                    match.groupValues[1].lowercase(Locale.ROOT).contains(hit)
+                }
+                val candidateValue = matchedEntry?.groupValues?.get(2)?.trim()?.removeSurrounding("\"")
+                    ?: rawLine.trim().take(120)
                 val kind = when {
-                    clean.toLongOrNull() != null -> DataTypeKind.NUMBER_INT
-                    clean.toDoubleOrNull() != null -> DataTypeKind.NUMBER_FLOAT
+                    candidateValue.toLongOrNull() != null -> DataTypeKind.NUMBER_INT
+                    candidateValue.toDoubleOrNull() != null -> DataTypeKind.NUMBER_FLOAT
                     extension == "json" -> DataTypeKind.JSON_FIELD
                     extension == "xml" -> DataTypeKind.XML_ATTR_OR_TAG
                     else -> DataTypeKind.STRING_LITERAL
@@ -192,7 +198,7 @@ object FileAnalysisEngine {
                         uriString = uriString,
                         extension = extension,
                         keyOrKeyword = hit,
-                        rawValue = clean,
+                        rawValue = candidateValue,
                         dataType = kind,
                         locationHint = "Line $lineNum"
                     )

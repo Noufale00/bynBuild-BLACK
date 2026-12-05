@@ -101,8 +101,7 @@ object FileAnalysisEngine {
                 if (i == 7) hexPart.append(' ')
             }
             sb.append(hexPart.toString().padEnd(50, ' '))
-            sb.append(" |").append(asciiPart).append("|
-")
+            sb.append(" |").append(asciiPart).append("|\n")
             rowOffset += 16
         }
         return sb.toString()
@@ -171,8 +170,7 @@ object FileAnalysisEngine {
             if (customQuery.isNotBlank()) add(customQuery.trim().lowercase(Locale.ROOT))
         }
         val text = String(bytes, StandardCharsets.UTF_8)
-        val lines = text.split("
-")
+        val lines = text.split("\n")
 
         lines.forEachIndexed { idx, rawLine ->
             val lineNum = idx + 1
@@ -234,30 +232,19 @@ object FileAnalysisEngine {
 
     fun generateMarkdownReport(fileName: String, values: List<DiscoveredValue>, apkReport: ApkAnalysisReport?): String {
         val sb = StringBuilder()
-        sb.append("# BLACK MODIFIER – ULTIMATE Report
-")
-        sb.append("- File: `$fileName`
-")
-        sb.append("- Date: `${formatTimestamp(System.currentTimeMillis())}`
-")
-        sb.append("- Values found: `${values.size}`
-")
-        sb.append("- Note: Local file candidates only; server-controlled online balances cannot be altered locally.
-
-")
+        sb.append("# BLACK MODIFIER – ULTIMATE Report\n")
+        sb.append("- File: `$fileName`\n")
+        sb.append("- Date: `${formatTimestamp(System.currentTimeMillis())}`\n")
+        sb.append("- Values found: `${values.size}`\n")
+        sb.append("- Note: Local file candidates only; server-controlled online balances cannot be altered locally.\n\n")
         if (apkReport != null) {
-            sb.append("## Archive Summary
-")
-            apkReport.summaryLines.forEach { sb.append("- $it
-") }
-            sb.append("
-")
+            sb.append("## Archive Summary\n")
+            apkReport.summaryLines.forEach { sb.append("- $it\n") }
+            sb.append("\n")
         }
-        sb.append("## Values
-")
+        sb.append("## Values\n")
         values.forEach {
-            sb.append("- **${it.keyOrKeyword}** -> `${it.rawValue}` (${it.dataType} @ ${it.locationHint})
-")
+            sb.append("- **${it.keyOrKeyword}** -> `${it.rawValue}` (${it.dataType} @ ${it.locationHint})\n")
         }
         return sb.toString()
     }

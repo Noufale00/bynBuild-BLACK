@@ -370,10 +370,8 @@ private fun HistoryTab(vm: ModifierViewModel, isAr: Boolean) {
         items(vm.uiState.history, key = { it.id }) { rec ->
             DarkCard {
                 Text(rec.summary, color = c.neonBlue, fontWeight = FontWeight.Bold)
-                Text("Before:
-${rec.diffBefore}", color = c.danger, fontFamily = FontFamily.Monospace)
-                Text("After:
-${rec.diffAfter}", color = c.success, fontFamily = FontFamily.Monospace)
+                Text("Before:\n${rec.diffBefore}", color = c.danger, fontFamily = FontFamily.Monospace)
+                Text("After:\n${rec.diffAfter}", color = c.success, fontFamily = FontFamily.Monospace)
                 OutlinedButton(onClick = { vm.revertRecord(rec) }) {
                     Text(if (isAr) "تراجع" else "Revert", color = c.neonPurple)
                 }

@@ -1,7 +1,6 @@
 package com.blackmodifier.ultimate
 
 import com.blackmodifier.ultimate.engine.FileAnalysisEngine
-import com.blackmodifier.ultimate.model.DataTypeKind
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry

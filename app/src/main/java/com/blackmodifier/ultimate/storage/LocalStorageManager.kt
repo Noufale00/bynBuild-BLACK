@@ -87,10 +87,8 @@ class LocalStorageManager(private val context: Context) {
             targetUriString = uriString,
             backupId = backupId,
             summary = "Edited $fileName",
-            diffBefore = beforeDiff.joinToString("
-").ifEmpty { "(unchanged)" },
-            diffAfter = afterDiff.joinToString("
-").ifEmpty { "(unchanged)" },
+            diffBefore = beforeDiff.joinToString("\n").ifEmpty { "(unchanged)" },
+            diffAfter = afterDiff.joinToString("\n").ifEmpty { "(unchanged)" },
             timestamp = System.currentTimeMillis()
         )
     }
